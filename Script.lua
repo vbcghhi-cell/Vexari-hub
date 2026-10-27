@@ -12,7 +12,7 @@ local main = Window:Section({
     Opened = true,
 })
 
-local m = Window:Tab({
+local m = main:Tab({
     Title = "ทั่วไป",
     Icon = "tab", -- optional
     Locked = false,
