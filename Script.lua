@@ -311,9 +311,6 @@ task.spawn(function()
     end
 end)
 
-local Tab = Window:Tab({ Title = "Combat", Icon = "sword" })
-local Section = Tab:Section({ Title = "Auto Parry", Side = "Left" })
-
 com:Toggle({
     Title = "ตีโต้",
     Desc = "บล็อกอัตโนมัติเมื่อ Killer เงื้อมือ",
@@ -338,7 +335,7 @@ com:Toggle({
     end,
 })
 
-Section:Slider({
+com:Slider({
     Title = "Parry Distance (Studs)",
     Desc = "ระยะห่างที่ยอมให้ Parry (แนะนำ 8-12)",
     Min = 5,
@@ -348,10 +345,4 @@ Section:Slider({
     Callback = function(value)
         ParryState.Distance = value
     end,
-})
-
-WindUI:Notify({
-    Title = "Untitled Hub",
-    Content = "โหลดระบบ Auto Parry สำเร็จ!",
-    Duration = 3,
 })
