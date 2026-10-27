@@ -334,15 +334,3 @@ com:Toggle({
         })
     end,
 })
-
-com:Slider({
-    Title = "Parry Distance (Studs)",
-    Desc = "ระยะห่างที่ยอมให้ Parry (แนะนำ 8-12)",
-    Min = 5,
-    Max = 25,
-    Default = 10,
-    Decimals = 0,
-    Callback = function(value)
-        ParryState.Distance = value
-    end,
-})
