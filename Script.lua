@@ -3,7 +3,7 @@ local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/rel
 local Window = WindUI:CreateWindow({
     Title = "vexari",
     Icon = "door-open", -- lucide icon. optional
-    Author = "who", -- optional
+    Author = "เขตความรุนแรง", -- optional
 })
 
 local main = Window:Section({
@@ -12,8 +12,8 @@ local main = Window:Section({
     Opened = true,
 })
 
-local m = main:Tab({
-    Title = "ทั่วไป",
+local vis = main:Tab({
+    Title = "ตาทิพย์",
     Icon = "tab", -- optional
     Locked = false,
 })
