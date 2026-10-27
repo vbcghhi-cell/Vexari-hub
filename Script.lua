@@ -311,16 +311,6 @@ task.spawn(function()
     end
 end)
 
--- ==========================================
--- 2. สร้าง Wind UI
--- ==========================================
-local Window = WindUI:CreateWindow({
-    Title = "Untitled Hub",
-    Icon = "shield",
-    Author = "by vb4",
-    Theme = "Dark",
-})
-
 local Tab = Window:Tab({ Title = "Combat", Icon = "sword" })
 local Section = Tab:Section({ Title = "Auto Parry", Side = "Left" })
 
