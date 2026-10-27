@@ -18,6 +18,12 @@ local vis = main:Tab({
     Locked = false,
 })
 
+local com = main:Tab({
+    Title = "ต่อสู้",
+    Icon = "bird", -- optional
+    Locked = false,
+})
+
 --
 --
 --
