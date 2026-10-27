@@ -1,3 +1,4 @@
+
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
 
 local Window = WindUI:CreateWindow({
@@ -332,5 +333,234 @@ com:Toggle({
             Content = state and "เปิดระบบป้องกันอัตโนมัติแล้ว" or "ปิดระบบป้องกัน",
             Duration = 2,
         })
+    end,
+})
+-- ==========================================
+-- Auto Skillcheck Logic
+-- ==========================================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local AutoSkill = {
+    Enabled = false,
+    Mode = "Perfect", -- "Normal", "Perfect", "Instant"
+    LastGoalRotation = nil,
+    HasClickedThisGoal = false,
+    LastLineRotation = nil,
+    LastTick = nil,
+    WasActive = false,
+    PerfectLastGoalRotation = nil,
+    PerfectHasClickedThisGoal = false,
+    PerfectLastLineRotation = nil,
+    PerfectLastTick = nil,
+    PerfectWasActive = false,
+    InstantHasClicked = false,
+}
+
+local function PressSkill()
+    local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+    if isMobile then
+        local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+        local btn = playerGui and playerGui:FindFirstChild("check", true)
+        if btn and btn:IsA("GuiObject") then
+            local pos = btn.AbsolutePosition
+            local size = btn.AbsoluteSize
+            local inset = GuiService:GetGuiInset()
+            local x = pos.X + (size.X / 2) + inset.X
+            local y = pos.Y + (size.Y / 2) + inset.Y
+            pcall(function() VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y) end)
+            task.wait(0.01)
+            pcall(function() VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y) end)
+            pcall(function()
+                if firesignal and btn.MouseButton1Click then firesignal(btn.MouseButton1Click) end
+            end)
+        end
+    else
+        pcall(function() VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
+        task.wait(0.01)
+        pcall(function() VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+    end
+end
+
+local function GetSkillCheck()
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then return nil end
+    for _, guiName in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
+        local gui = playerGui:FindFirstChild(guiName, true)
+        if gui then
+            local check = gui:FindFirstChild("Check", true)
+            if check and check.Visible then
+                local line = check:FindFirstChild("Line", true)
+                local goal = check:FindFirstChild("Goal", true)
+                if line and goal then return line, goal end
+            end
+        end
+    end
+    return nil
+end
+
+local function AngularDelta(from, to)
+    local d = to - from
+    if d > 180 then d = d - 360 end
+    if d < -180 then d = d + 360 end
+    return d
+end
+
+local function CrossedZone(prevLr, lr, startPos, endPos)
+    local function inZone(r)
+        if startPos > endPos then return r >= startPos or r <= endPos end
+        return r >= startPos and r <= endPos
+    end
+    if inZone(lr) then return true end
+    if prevLr == nil then return false end
+    local delta = AngularDelta(prevLr, lr)
+    local steps = math.abs(math.floor(delta))
+    if steps < 2 then return false end
+    local stepSize = delta / steps
+    for i = 1, steps do
+        if inZone((prevLr + stepSize * i) % 360) then return true end
+    end
+    return false
+end
+
+local function NormalSkillcheckUpdate()
+    local line, goal = GetSkillCheck()
+    if not (line and goal) then
+        AutoSkill.LastGoalRotation, AutoSkill.HasClickedThisGoal, AutoSkill.LastLineRotation, AutoSkill.LastTick, AutoSkill.WasActive = nil, false, nil, nil, false
+        return
+    end
+    local lr, gr, now = line.Rotation % 360, goal.Rotation % 360, os.clock()
+    if not AutoSkill.WasActive then
+        AutoSkill.WasActive = true
+        AutoSkill.HasClickedThisGoal = false
+        AutoSkill.LastGoalRotation = gr
+        AutoSkill.LastLineRotation = lr
+        AutoSkill.LastTick = now
+        return
+    end
+    if AutoSkill.LastGoalRotation and math.abs(AngularDelta(AutoSkill.LastGoalRotation, gr)) > 5 then
+        AutoSkill.HasClickedThisGoal = false
+        AutoSkill.LastLineRotation = nil
+        AutoSkill.LastTick = nil
+    end
+    AutoSkill.LastGoalRotation = gr
+    if AutoSkill.HasClickedThisGoal then
+        AutoSkill.LastLineRotation = lr
+        AutoSkill.LastTick = now
+        return
+    end
+    if AutoSkill.LastLineRotation and AutoSkill.LastTick then
+        local dt = now - AutoSkill.LastTick
+        if dt > 0 then
+            local lineSpeed = AngularDelta(AutoSkill.LastLineRotation, lr) / dt
+            local predicted = (lr + lineSpeed * dt * 0) % 360
+            if CrossedZone(AutoSkill.LastLineRotation, predicted, (gr + 104) % 360, (gr + 109) % 360) then
+                AutoSkill.HasClickedThisGoal = true
+                task.spawn(function() task.wait(0.03) PressSkill() end)
+            end
+        end
+    end
+    AutoSkill.LastLineRotation = lr
+    AutoSkill.LastTick = now
+end
+
+local function PerfectSkillcheckUpdate()
+    local line, goal = GetSkillCheck()
+    if not (line and goal) then
+        AutoSkill.PerfectLastGoalRotation, AutoSkill.PerfectHasClickedThisGoal, AutoSkill.PerfectLastLineRotation, AutoSkill.PerfectLastTick, AutoSkill.PerfectWasActive = nil, false, nil, nil, false
+        return
+    end
+    local lr, gr, now = line.Rotation % 360, goal.Rotation % 360, os.clock()
+    if not AutoSkill.PerfectWasActive then
+        AutoSkill.PerfectWasActive = true
+        AutoSkill.PerfectHasClickedThisGoal = false
+        AutoSkill.PerfectLastGoalRotation = gr
+        AutoSkill.PerfectLastLineRotation = lr
+        AutoSkill.PerfectLastTick = now
+        return
+    end
+    if AutoSkill.PerfectLastGoalRotation and math.abs(AngularDelta(AutoSkill.PerfectLastGoalRotation, gr)) > 5 then
+        AutoSkill.PerfectHasClickedThisGoal = false
+        AutoSkill.PerfectLastLineRotation = nil
+        AutoSkill.PerfectLastTick = nil
+    end
+    AutoSkill.PerfectLastGoalRotation = gr
+    if AutoSkill.PerfectHasClickedThisGoal then
+        AutoSkill.PerfectLastLineRotation = lr
+        AutoSkill.PerfectLastTick = now
+        return
+    end
+    if AutoSkill.PerfectLastLineRotation and AutoSkill.PerfectLastTick then
+        local dt = now - AutoSkill.PerfectLastTick
+        if dt > 0 then
+            local lineSpeed = AngularDelta(AutoSkill.PerfectLastLineRotation, lr) / dt
+            local predicted = (lr + lineSpeed * dt * 0) % 360
+            if CrossedZone(AutoSkill.PerfectLastLineRotation, predicted, (gr + 104) % 360, (gr + 108) % 360) then
+                AutoSkill.PerfectHasClickedThisGoal = true
+                PressSkill()
+            end
+        end
+    end
+    AutoSkill.PerfectLastLineRotation = lr
+    AutoSkill.PerfectLastTick = now
+end
+
+local function InstantSkillcheckUpdate()
+    if AutoSkill.InstantHasClicked then return end
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    local prompt = playerGui and (playerGui:FindFirstChild("SkillCheckPromptGui") or playerGui:FindFirstChild("SkillCheckPromptGui-con"))
+    if not prompt then return end
+    local check = prompt:FindFirstChild("Check")
+    if not check or not check.Visible then return end
+    local line = check:FindFirstChild("Line")
+    local goal = check:FindFirstChild("Goal")
+    if not line or not goal then return end
+    line.Rotation = goal.Rotation + 109
+    AutoSkill.InstantHasClicked = true
+    task.spawn(function()
+        PressSkill()
+        task.wait(0.2)
+        AutoSkill.InstantHasClicked = false
+    end)
+end
+
+RunService.RenderStepped:Connect(function()
+    if not AutoSkill.Enabled then return end
+    if AutoSkill.Mode == "Perfect" then
+        PerfectSkillcheckUpdate()
+    elseif AutoSkill.Mode == "Instant" then
+        InstantSkillcheckUpdate()
+    else
+        NormalSkillcheckUpdate()
+    end
+end)
+
+-- ==========================================
+-- UI (เอาไปแปะใน Tab ของพี่)
+-- ==========================================
+local SkillSection = Tab:Section({ Title = "Auto Skillcheck", Side = "Right" })
+
+com:Toggle({
+    Title = "กด Skillcheck",
+    Desc = "กดสกิลเช็คอัตโนมัติ",
+    Icon = "target",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        AutoSkill.Enabled = state
+    end,
+})
+
+com:Dropdown({
+    Title = "โหมดการกด",
+    Desc = "Perfect = แม่นยำ, Instant = โกงความเร็ว",
+    Values = { "Normal", "Perfect", "Instant" },
+    Default = "Perfect",
+    Callback = function(selected)
+        AutoSkill.Mode = selected
     end,
 })
