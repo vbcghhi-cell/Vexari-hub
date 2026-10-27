@@ -24,7 +24,7 @@ local vis = main:Tab({
 --
 
 -- ==========================================
--- Team ESP Logic
+-- Logic: Team ESP + Charm
 -- ==========================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -39,8 +39,9 @@ local function updateESP()
             
             if plr.Team and head then
                 local teamColor = plr.TeamColor.Color
-                local esp = head:FindFirstChild("TeamESP")
                 
+                -- 1. สร้างข้อความ ESP
+                local esp = head:FindFirstChild("TeamESP")
                 if not esp then
                     esp = Instance.new("BillboardGui")
                     esp.Name = "TeamESP"
@@ -65,36 +66,53 @@ local function updateESP()
                     label.TextColor3 = teamColor
                     label.TextStrokeColor3 = Color3.new(teamColor.R * 0.3, teamColor.G * 0.3, teamColor.B * 0.3)
                 end
-            else
-                if head and head:FindFirstChild("TeamESP") then
-                    head.TeamESP:Destroy()
+                
+                -- 2. สร้าง Charm (Highlight ตัวละคร)
+                local highlight = plr.Character:FindFirstChild("TeamHighlight")
+                if not highlight then
+                    highlight = Instance.new("Highlight")
+                    highlight.Name = "TeamHighlight"
+                    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- มองทะลุกำแพง
+                    highlight.Parent = plr.Character
                 end
+                
+                highlight.FillColor = teamColor
+                highlight.OutlineColor = teamColor
+                highlight.FillTransparency = 0.8 -- ตัวโปร่งใส 80%
+                highlight.OutlineTransparency = 0 -- ขอบทึบ
+                
+            else
+                -- ถ้าไม่มีทีมให้ลบออก
+                if head and head:FindFirstChild("TeamESP") then head.TeamESP:Destroy() end
+                if plr.Character:FindFirstChild("TeamHighlight") then plr.Character.TeamHighlight:Destroy() end
             end
         end
     end
 end
 
+-- อัปเดตตลอดเวลา (Real-time)
 RunService.RenderStepped:Connect(function()
     if EspEnabled then
         pcall(updateESP) 
     end
 end)
 
+-- ลบ ESP ทั้งหมดเมื่อปิด
 local function clearAllESP()
     for _, plr in pairs(Players:GetPlayers()) do
-        if plr.Character and plr.Character:FindFirstChild("Head") then
-            local esp = plr.Character.Head:FindFirstChild("TeamESP")
-            if esp then esp:Destroy() end
+        if plr.Character then
+            if plr.Character:FindFirstChild("TeamHighlight") then plr.Character.TeamHighlight:Destroy() end
+            if plr.Character:FindFirstChild("Head") and plr.Character.Head:FindFirstChild("TeamESP") then plr.Character.Head.TeamESP:Destroy() end
         end
     end
 end
 
 -- ==========================================
--- Toggle
+-- Toggle (เอาไปวางใน Section ของพี่)
 -- ==========================================
 vis:Toggle({
-    Title = "esp",
-    Desc = "มองทะลุ",
+    Title = "Team ESP + Charm",
+    Desc = "มองทะลุกำแพง + เรืองแสงตามสีทีม",
     Value = false,
     Callback = function(state)
         EspEnabled = state
